@@ -59,6 +59,22 @@ export const SourceControlRepositoryInfo = Schema.Struct({
 });
 export type SourceControlRepositoryInfo = typeof SourceControlRepositoryInfo.Type;
 
+export const GitHubChatRepositories = Schema.Struct({
+  repositories: Schema.Array(
+    Schema.Struct({
+      name: TrimmedNonEmptyString,
+      private: Schema.Boolean,
+    }),
+  ),
+  hasMore: Schema.Boolean,
+});
+export type GitHubChatRepositories = typeof GitHubChatRepositories.Type;
+
+export const GitHubChatRepositoryName = TrimmedNonEmptyString.check(
+  Schema.isPattern(/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/),
+  Schema.isMaxLength(150),
+);
+
 export const SourceControlRepositoryLookupInput = Schema.Struct({
   provider: SourceControlProviderKind,
   repository: TrimmedNonEmptyString,

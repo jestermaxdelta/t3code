@@ -464,6 +464,17 @@ const RawRepositorySchema = Schema.Struct({
   ssh_url: TrimmedNonEmptyString,
   default_branch: Schema.optional(Schema.NullOr(Schema.String)),
 });
+const decodeChatRepositories = decodeJsonResult(
+  Schema.Array(
+    Schema.Struct({
+      full_name: TrimmedNonEmptyString,
+      private: Schema.Boolean,
+      archived: Schema.Boolean,
+      disabled: Schema.Boolean,
+      permissions: Schema.optional(Schema.Struct({ push: Schema.Boolean })),
+    }),
+  ),
+);
 const decodeRawRepository = decodeJsonResult(RawRepositorySchema);
 const decodeRepositoryId = decodeJsonResult(Schema.Struct({ id: Schema.Number }));
 
@@ -1248,6 +1259,29 @@ export const make = Effect.gen(function* () {
             providerError("createChangeRequest", input.cwd, { reference: input.headSelector }),
           ),
         ),
+    ),
+    listWritableRepositories: Effect.fn("GitHubSourceControlProvider.listWritableRepositories")(
+      function* (input) {
+        const response = yield* rest({
+          host: "github.com",
+          operation: "listWritableRepositories",
+          path: `user/repos?sort=pushed&per_page=100&page=${input.page}`,
+          allowReserve: true,
+          maxResponseBytes: 4 * 1024 * 1024,
+        });
+        const decoded = decodeChatRepositories(response.body);
+        if (Result.isFailure(decoded)) {
+          return yield* failure("GitHub returned an invalid repository list.", decoded.failure);
+        }
+        return {
+          repositories: decoded.success
+            .filter((repo) => repo.permissions?.push && !repo.archived && !repo.disabled)
+            .map((repo) => ({ name: repo.full_name, private: repo.private })),
+          hasMore: decoded.success.length === 100,
+        };
+      },
+      (effect, input) =>
+        effect.pipe(Effect.mapError(providerError("listWritableRepositories", input.cwd))),
     ),
     getRepositoryCloneUrls: Effect.fn("GitHubSourceControlProvider.getRepositoryCloneUrls")(
       function* (input) {

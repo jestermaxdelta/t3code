@@ -637,6 +637,40 @@ describe("GitHubSourceControlProvider writes", () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect(
+    "offers writable GitHub chat repositories without exposing other repository metadata",
+    () =>
+      Effect.gen(function* () {
+        const repo = {
+          full_name: "org/notes",
+          private: true,
+          archived: false,
+          disabled: false,
+          permissions: { push: true },
+        };
+        const provider = yield* makeProvider({
+          rest: (input) => {
+            assert.strictEqual(input.path, "user/repos?sort=pushed&per_page=100&page=2");
+            return Effect.succeed(
+              restResponse([
+                repo,
+                { ...repo, archived: true },
+                { ...repo, disabled: true },
+                { ...repo, permissions: { push: false } },
+              ]),
+            );
+          },
+        });
+        assert.deepStrictEqual(
+          yield* provider.listWritableRepositories!({ cwd: "/repo", page: 2 }),
+          {
+            repositories: [{ name: "org/notes", private: true }],
+            hasMore: false,
+          },
+        );
+      }),
+  );
+
   it.effect("looks up a bare repository name under the signed-in account on that host", () => {
     const requests: Array<string> = [];
     return Effect.gen(function* () {

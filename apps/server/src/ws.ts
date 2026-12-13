@@ -3896,6 +3896,9 @@ export const layerWsRpc = (
           withPullRequestViewer(input, pullRequests.labelCandidates(input)),
         [WS_METHODS.pullRequestsSetLabels]: (input) =>
           withPullRequestViewer(input, pullRequests.setLabels(input)),
+        [WS_METHODS.gitHubChatRepositories]: ({ page }) =>
+          sourceControlRepositories.gitHubChatRepositories(page),
+        [WS_METHODS.openGitHubChat]: (input) => sourceControlRepositories.openGitHubChat(input),
         [WS_METHODS.sourceControlLookupRepository]: (input) =>
           sourceControlRepositories.lookupRepository(input),
         [WS_METHODS.sourceControlCloneRepository]: (input) =>

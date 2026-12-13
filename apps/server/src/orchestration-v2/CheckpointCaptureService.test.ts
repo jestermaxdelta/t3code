@@ -25,6 +25,7 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { GitHubChatPublisher } from "../sourceControl/GitHubChat.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
@@ -317,6 +318,9 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
           Layer.provide(
             Layer.mergeAll(
               IdAllocator.layer,
+              Layer.succeed(GitHubChatPublisher, () =>
+                Effect.succeed({ level: "info" as const, message: "Published branch" }),
+              ),
               refLookupFails
                 ? CheckpointService.layer.pipe(
                     Layer.provide(
@@ -351,7 +355,7 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
                   }),
               Layer.mock(EventSink.EventSinkV2)({
                 commitCommand: (input) =>
-                  Ref.set(committed, input.events).pipe(
+                  Ref.update(committed, (events) => [...events, ...input.events]).pipe(
                     Effect.as({
                       commandId: input.commandId,
                       committed: true,
@@ -374,6 +378,14 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
           yield* service.execute({ threadId, runId, scopeId });
 
           const events = yield* Ref.get(committed);
+          assert.isTrue(
+            events.some(
+              (event) =>
+                event.type === "turn-item.updated" &&
+                event.payload.type === "system_notice" &&
+                event.payload.message === "Published branch",
+            ),
+          );
           const runUpdated = events.find((event) => event.type === "run.updated");
           assert.isDefined(runUpdated);
           if (runUpdated?.type !== "run.updated") {
@@ -629,6 +641,9 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
         Layer.provide(
           Layer.mergeAll(
             IdAllocator.layer,
+            Layer.succeed(GitHubChatPublisher, () =>
+              Effect.die("interrupted turns must not publish"),
+            ),
             Layer.mock(CheckpointService.CheckpointServiceV2)({
               capturesSoFar: () => Effect.succeed(0),
               repositoryScopes: () => Effect.succeed([]),

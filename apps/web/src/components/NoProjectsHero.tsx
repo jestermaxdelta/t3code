@@ -6,12 +6,17 @@ import { openCommandPalette } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { usePrimaryEnvironmentId } from "../state/environments";
+import { GitHubChatPicker } from "./GitHubChatPicker";
 import { Button } from "./ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
-export function NoProjectsHero() {
+export function NoProjectsHero({
+  onGitHubOpenChange,
+}: {
+  readonly onGitHubOpenChange?: (open: boolean) => void;
+}) {
   const gt = useGT();
   const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -54,6 +59,10 @@ export function NoProjectsHero() {
                   </Button>
                 )}
               </div>
+              <GitHubChatPicker
+                environmentId={primaryEnvironmentId}
+                onOpenChange={onGitHubOpenChange}
+              />
             </EmptyHeader>
           </div>
         </Empty>

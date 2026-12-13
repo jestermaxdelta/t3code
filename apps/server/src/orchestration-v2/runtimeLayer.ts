@@ -3,6 +3,7 @@ import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as Layer from "effect/Layer";
+import * as GitHubChat from "../sourceControl/GitHubChat.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as OrchestrationCommandReceipts from "../persistence/OrchestrationCommandReceipts.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
@@ -213,6 +214,7 @@ const layerCheckpointRollbackServiceProvided = CheckpointRollbackService.layer.p
 const layerCheckpointCaptureServiceProvided = CheckpointCaptureService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
+      GitHubChat.layer.pipe(Layer.provide(GitVcsDriver.layer)),
       layerCheckpointServiceProvided,
       layerEventSink,
       IdAllocator.layer,

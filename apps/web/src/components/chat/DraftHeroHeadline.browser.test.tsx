@@ -112,3 +112,45 @@ it("lays a right-to-left project name out right to left in the project tooltip",
   });
   expect(tooltip.element().closest("[dir]")?.getAttribute("dir")).toBe("rtl");
 });
+
+it("keeps the prompt and thread identity when opening a writable GitHub repository", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _list = answerRpc(WS_METHODS.gitHubChatRepositories, () =>
+    Effect.succeed({
+      repositories: [{ name: "team/private-repo", private: true }],
+      hasMore: false,
+    }),
+  );
+  const draftId = DraftId.make("draft-github");
+  const store = useComposerDraftStore.getState();
+  store.setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId);
+  store.setPrompt(draftId, "Keep this prompt");
+  const threadId = store.getDraftSession(draftId)?.threadId;
+  const checkout = vi.fn(() =>
+    Effect.succeed({ cwd: "/workspace/github", branch: "t3/chat-test" }),
+  );
+  using _clone = answerRpc(WS_METHODS.openGitHubChat, checkout);
+  using _create = answerRpc(WS_METHODS.projectsMutate, () => Effect.succeed({}));
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByRole("button", { name: "Open from GitHub" })).toBeVisible();
+  await page.getByRole("button", { name: "Open from GitHub" }).click();
+  await page.getByRole("textbox", { name: "Search repositories" }).fill("private");
+  await expect.element(page.getByRole("button", { name: /team\/private-repo/ })).toBeVisible();
+  await page.getByRole("button", { name: /team\/private-repo/ }).click();
+  await vi.waitFor(() => {
+    expect(store.getDraftSession(draftId)).toMatchObject({
+      threadId,
+      envMode: "local",
+      branch: "t3/chat-test",
+      worktreePath: null,
+    });
+  });
+  expect(checkout).toHaveBeenCalledWith({ repository: "team/private-repo", threadId });
+  expect(store.getComposerDraft(draftId)?.prompt).toBe("Keep this prompt");
+});

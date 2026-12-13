@@ -2,6 +2,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 import type {
+  GitHubChatRepositories,
   RepositoryIdentity,
   ChangeRequest,
   ChangeRequestState,
@@ -231,6 +232,10 @@ export class SourceControlProvider extends Context.Service<
       /** Asked only of a provider with `privateChangeRequestRemote`, which holds the head. */
       readonly private?: boolean;
     }) => Effect.Effect<void, SourceControlProviderError>;
+    readonly listWritableRepositories?: (input: {
+      readonly cwd: string;
+      readonly page: number;
+    }) => Effect.Effect<GitHubChatRepositories, SourceControlProviderError>;
     readonly getRepositoryCloneUrls: (input: {
       readonly cwd: string;
       readonly context?: SourceControlProviderContext;

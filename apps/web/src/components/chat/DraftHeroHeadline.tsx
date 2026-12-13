@@ -41,6 +41,7 @@ import {
 } from "~/sidebarProjectGrouping";
 import { useProjects } from "~/state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
+import { GitHubChatPicker } from "../GitHubChatPicker";
 import { ProjectEnvironmentBadge } from "../ProjectEnvironmentBadge";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
@@ -267,11 +268,17 @@ export function DraftHeroHeadline({
           )}
         </h1>
       )}
-      {scratchWorkspaceRoot === null ? null : (
-        <p className="mt-2 flex h-6 w-full items-center justify-center text-sm">
-          {isScratchDraft ? projectSelector : orStartWithoutProject}
-        </p>
-      )}
+      <div className="mt-2 flex min-h-6 w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+        {scratchWorkspaceRoot === null
+          ? null
+          : isScratchDraft
+            ? projectSelector
+            : orStartWithoutProject}
+        <GitHubChatPicker
+          environmentId={activeProjectRef?.environmentId ?? primaryEnvironmentId}
+          draftId={draftId}
+        />
+      </div>
       {groupName === null || !sendsToGroup ? null : (
         <p className="mt-2 flex max-w-full items-center justify-center gap-1.5 text-muted-foreground text-sm">
           <ListTreeIcon aria-hidden className="size-4 shrink-0" />

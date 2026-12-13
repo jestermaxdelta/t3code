@@ -505,6 +505,8 @@ import {
   SourceControlPublishRepositoryResult,
   SourceControlRepositoryError,
   SourceControlRepositoryInfo,
+  GitHubChatRepositories,
+  GitHubChatRepositoryName,
   SourceControlRepositoryLookupInput,
   SourceControlAppAccess,
   SourceControlAppAccessInput,
@@ -760,6 +762,8 @@ export const WS_METHODS = {
   issueTrackersConnect: "issueTrackers.connect",
   issueTrackersBindProject: "issueTrackers.bindProject",
 
+  gitHubChatRepositories: "sourceControl.gitHubChatRepositories",
+  openGitHubChat: "sourceControl.openGitHubChat",
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
   sourceControlPublishRepository: "sourceControl.publishRepository",
@@ -1673,6 +1677,18 @@ const WsIssueTrackersBindProjectRpc = Rpc.make(WS_METHODS.issueTrackersBindProje
   payload: IssueTrackerBindProjectInput,
   success: Schema.Void,
   error: IssueTrackerRpcError,
+});
+
+const WsGitHubChatRepositoriesRpc = Rpc.make(WS_METHODS.gitHubChatRepositories, {
+  payload: Schema.Struct({ page: Schema.Int.check(Schema.isGreaterThan(0)) }),
+  success: GitHubChatRepositories,
+  error: Schema.Union([SourceControlRepositoryError, EnvironmentAuthorizationError]),
+});
+
+const WsOpenGitHubChatRpc = Rpc.make(WS_METHODS.openGitHubChat, {
+  payload: Schema.Struct({ repository: GitHubChatRepositoryName, threadId: ThreadId }),
+  success: Schema.Struct({ cwd: Schema.String, branch: Schema.String }),
+  error: Schema.Union([SourceControlRepositoryError, EnvironmentAuthorizationError]),
 });
 
 const WsSourceControlLookupRepositoryRpc = Rpc.make(WS_METHODS.sourceControlLookupRepository, {
@@ -2843,6 +2859,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsRequestReviewersRpc,
   WsPullRequestsLabelCandidatesRpc,
   WsPullRequestsSetLabelsRpc,
+  WsGitHubChatRepositoriesRpc,
+  WsOpenGitHubChatRpc,
   WsSourceControlLookupRepositoryRpc,
   WsSourceControlCloneRepositoryRpc,
   WsSourceControlPublishRepositoryRpc,

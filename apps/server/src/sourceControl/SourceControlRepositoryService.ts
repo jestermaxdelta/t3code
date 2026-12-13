@@ -8,6 +8,8 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 import {
+  type GitHubChatRepositories,
+  type ThreadId,
   GitCommandError,
   SourceControlProviderError,
   SourceControlRepositoryError,
@@ -32,6 +34,7 @@ import {
   parseGitCloneProgressLine,
   type GitCloneProgressLine,
 } from "../project/gitCloneProgress.ts";
+import { githubChatHead, validChatId, validChatRepository } from "./GitHubChat.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as SourceControlProviderRegistry from "./SourceControlProviderRegistry.ts";
@@ -45,6 +48,16 @@ const isGitCommandError = Schema.is(GitCommandError);
 export class SourceControlRepositoryService extends Context.Service<
   SourceControlRepositoryService,
   {
+    readonly gitHubChatRepositories: (
+      page: number,
+    ) => Effect.Effect<GitHubChatRepositories, SourceControlRepositoryError>;
+    readonly openGitHubChat: (input: {
+      readonly repository: string;
+      readonly threadId: ThreadId;
+    }) => Effect.Effect<
+      { readonly cwd: string; readonly branch: string },
+      SourceControlRepositoryError
+    >;
     readonly lookupRepository: (
       input: SourceControlRepositoryLookupInput,
     ) => Effect.Effect<SourceControlRepositoryInfo, SourceControlRepositoryError>;
@@ -678,8 +691,63 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const github = SourceControlProviderKind.make("github");
+  const gitHubChatRepositories = Effect.fn("SourceControlRepositoryService.gitHubChatRepositories")(
+    function* (page: number) {
+      const provider = yield* providers.get(github);
+      if (!provider.listWritableRepositories) {
+        return yield* new SourceControlRepositoryError({
+          operation: "listWritableRepositories",
+          provider: github,
+          detail: "Enable GitHub in source control settings.",
+        });
+      }
+      return yield* provider.listWritableRepositories({ cwd: config.cwd, page });
+    },
+    mapRepositoryError("listWritableRepositories", github),
+  );
+
+  const openGitHubChat = Effect.fn("SourceControlRepositoryService.openGitHubChat")(
+    function* ({ repository, threadId }: { repository: string; threadId: ThreadId }) {
+      if (!validChatId(threadId) || !validChatRepository(repository) || repository.endsWith(".")) {
+        return yield* new SourceControlRepositoryError({
+          operation: "openGitHubChat",
+          provider: github,
+          detail: "Invalid GitHub chat destination.",
+        });
+      }
+      const directory = path.join(config.stateDir, "github-chats");
+      yield* fileSystem.makeDirectory(directory, { recursive: true });
+      const folder = yield* fileSystem.makeTempDirectory({ directory, prefix: threadId + "-" });
+      const { cwd } = yield* cloneRepository({
+        remoteUrl: `https://github.com/${repository}.git`,
+        destinationPath: path.join(folder, repository),
+      });
+      const branch = `t3/chat-${path.basename(folder)}`;
+      const command = (args: string[], allowNonZeroExit = false) =>
+        git.execute({
+          operation: "GitHubChat.prepare",
+          cwd,
+          args,
+          allowNonZeroExit,
+        });
+      const head = yield* command(["rev-parse", "--verify", "--quiet", "HEAD"], true);
+      if (head.exitCode === 0) {
+        yield* command(["update-ref", githubChatHead, head.stdout.trim()]);
+        yield* command(["switch", "--no-track", "-c", branch]);
+      } else {
+        yield* command(["symbolic-ref", "HEAD", `refs/heads/${branch}`]);
+      }
+      yield* git.invalidateRefs(cwd);
+      return { cwd, branch };
+    },
+    mapRepositoryError("openGitHubChat", github),
+  );
+
   // Forwarders retain the underlying operation spans.
   return SourceControlRepositoryService.of({
+    gitHubChatRepositories,
+    openGitHubChat,
     lookupRepository: Effect.fnUntraced(function* (input) {
       return yield* lookupRepository(input).pipe(
         mapRepositoryError("lookupRepository", input.provider),

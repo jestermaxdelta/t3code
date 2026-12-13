@@ -11,11 +11,15 @@ import * as PlatformError from "effect/PlatformError";
 import { ChildProcessSpawner } from "effect/process";
 
 import {
+  CheckpointRef,
+  ThreadId,
   GitCommandError,
   SourceControlProviderError,
   type SourceControlCloneRepositoryInput,
 } from "@t3tools/contracts";
 
+import * as GitHubChat from "./GitHubChat.ts";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import type * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
@@ -752,3 +756,114 @@ it.effect("publish succeeds with status remote_added when the local repo has no 
     ),
   );
 });
+
+it.live("publishes only the selected GitHub chat's captured trees to separate new branches", () =>
+  Effect.gen(function* () {
+    const git = yield* GitVcsDriver.GitVcsDriver;
+    const config = yield* ServerConfig.ServerConfig;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const remote = path.join(config.stateDir, "remote.git");
+    const run = (cwd: string, ...args: string[]) =>
+      git
+        .execute({
+          operation: "github-chat-test",
+          cwd,
+          args: cwd === remote ? ["--git-dir", remote, ...args] : args,
+        })
+        .pipe(Effect.map((result) => result.stdout.trim()));
+    yield* run(config.stateDir, "init", "--bare", "--initial-branch=main", remote);
+    const seed = path.join(config.stateDir, "seed");
+    yield* run(config.stateDir, "init", "--initial-branch=main", seed);
+    yield* run(
+      seed,
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.com",
+      "commit",
+      "--allow-empty",
+      "-m",
+      "initial",
+    );
+    yield* run(seed, "push", remote, "main");
+    const initial = yield* run(remote, "rev-parse", "main");
+    const url = "https://github.com/team/notes.git";
+    // Route only the network commands to a disposable bare repository.
+    const offline = GitVcsDriver.GitVcsDriver.of({
+      ...git,
+      execute: (input) =>
+        git.execute({
+          ...input,
+          args: input.args.map((arg) => (arg === url ? remote : arg)),
+        }),
+    });
+    const service = yield* SourceControlRepositoryService.make.pipe(
+      Effect.provideService(GitVcsDriver.GitVcsDriver, offline),
+      Effect.provide(Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({})),
+    );
+    const publish = yield* GitHubChat.makePublisher.pipe(
+      Effect.provideService(GitVcsDriver.GitVcsDriver, offline),
+    );
+    const threadId = ThreadId.make("selected-chat");
+    const { cwd, branch } = yield* service.openGitHubChat({ threadId, repository: "team/notes" });
+    assert.strictEqual(yield* run(cwd, "branch", "--show-current"), branch);
+    yield* run(cwd, "remote", "set-url", "origin", url);
+    const ref = CheckpointRef.make("refs/t3/checkpoints/test");
+    const snapshot = (n: number) =>
+      Effect.gen(function* () {
+        yield* fs.writeFileString(path.join(cwd, "notes.txt"), String(n));
+        yield* run(cwd, "add", "notes.txt");
+        yield* run(
+          cwd,
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.com",
+          "commit",
+          "-m",
+          "snapshot",
+        );
+        yield* run(cwd, "update-ref", ref, "HEAD");
+      });
+    const checkpoint = { ref, status: "ready" as const, ordinalWithinScope: 1 };
+    yield* snapshot(1);
+    yield* fs.writeFileString(path.join(cwd, "notes.txt"), "later edits");
+    assert.isUndefined(yield* publish({ cwd, threadId: ThreadId.make("other"), checkpoint }));
+    const first = yield* publish({ cwd, threadId, checkpoint });
+    assert.strictEqual(first?.level, "info");
+    assert.isUndefined(yield* publish({ cwd, threadId, checkpoint }));
+    yield* snapshot(2);
+    const second = yield* publish({
+      cwd,
+      threadId,
+      checkpoint: { ...checkpoint, ordinalWithinScope: 2 },
+    });
+    assert.strictEqual(second?.level, "info");
+    const branches = (yield* run(
+      remote,
+      "for-each-ref",
+      "--format=%(refname)",
+      "refs/heads/t3",
+    )).split(/\r?\n/);
+    assert.strictEqual(yield* run(remote, "rev-parse", "main"), initial);
+    assert.strictEqual(branches.length, 2);
+    assert.isTrue(branches.every((name) => name.startsWith("refs/heads/t3/")));
+    assert.strictEqual(yield* run(remote, "show", `${branches[0]}:notes.txt`), "1");
+    assert.strictEqual(yield* run(remote, "show", `${branches[1]}:notes.txt`), "2");
+    assert.strictEqual(
+      yield* run(remote, "rev-parse", `${branches[1]}^`),
+      yield* run(remote, "rev-parse", branches[0]!),
+    );
+    yield* run(cwd, "remote", "set-url", "origin", "https://github.com/other/notes.git");
+    assert.strictEqual((yield* publish({ cwd, threadId, checkpoint }))?.level, "warning");
+  }).pipe(
+    Effect.provide(
+      GitVcsDriver.layer.pipe(
+        Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-github-chat-" })),
+        Layer.provide(VcsProcess.layer),
+        Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      ),
+    ),
+  ),
+);

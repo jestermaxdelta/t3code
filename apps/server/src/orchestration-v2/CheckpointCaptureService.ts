@@ -17,6 +17,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { GitHubChatPublisher } from "../sourceControl/GitHubChat.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -63,6 +64,7 @@ export const layer: Layer.Layer<
 > = Layer.effect(
   CheckpointCaptureServiceV2,
   Effect.gen(function* () {
+    const publishGitHubChat = yield* GitHubChatPublisher;
     const checkpoints = yield* CheckpointService.CheckpointServiceV2;
     const eventSink = yield* EventSink.EventSinkV2;
     const ids = yield* IdAllocator.IdAllocatorV2;
@@ -247,7 +249,7 @@ export const layer: Layer.Layer<
         }),
       );
       // Stop and deletion may commit while Git captures; reread under their lock before finalizing.
-      yield* threadCommands.withLock(
+      const completed = yield* threadCommands.withLock(
         input.threadId,
         Effect.gen(function* () {
           const { runs } = yield* projections.getThreadRecords(input.threadId, ["runs"], {
@@ -409,6 +411,64 @@ export const layer: Layer.Layer<
                       },
                     },
                   ]),
+            ],
+          });
+          return !sideChat && (settlesRun ? settledStatus : currentRun.status) === "completed";
+        }),
+      );
+      if (!completed) return;
+      const notice = yield* publishGitHubChat({
+        cwd: scope.cwd,
+        threadId: input.threadId,
+        checkpoint,
+      });
+      if (!notice) return;
+      const publishedAt = yield* DateTime.now;
+      const noticeCommand = CommandId.make(`command:github-chat:${run.id}`);
+      yield* threadCommands.withLock(
+        input.threadId,
+        Effect.gen(function* () {
+          yield* eventSink.commitCommand({
+            commandId: noticeCommand,
+            threadId: input.threadId,
+            commandType: "github-chat.publish",
+            acceptedAt: publishedAt,
+            effects: [],
+            events: [
+              {
+                id: yield* ids.allocate.event({
+                  threadId: input.threadId,
+                  commandId: noticeCommand,
+                }),
+                type: "turn-item.updated",
+                threadId: input.threadId,
+                runId: run.id,
+                nodeId: rootNode.id,
+                driver: providerThread.driver,
+                providerInstanceId: run.providerInstanceId,
+                occurredAt: publishedAt,
+                payload: {
+                  id: ids.derive.turnItemFromProviderItem({
+                    driver: providerThread.driver,
+                    nativeItemId: `github-chat:${run.id}`,
+                  }),
+                  threadId: input.threadId,
+                  runId: run.id,
+                  nodeId: rootNode.id,
+                  providerThreadId: providerThread.id,
+                  providerTurnId: rootNode.providerTurnId,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  ordinal: run.ordinal * 100 + 100,
+                  status: "completed",
+                  title: "GitHub",
+                  type: "system_notice",
+                  startedAt: publishedAt,
+                  completedAt: publishedAt,
+                  updatedAt: publishedAt,
+                  ...notice,
+                },
+              },
             ],
           });
         }),

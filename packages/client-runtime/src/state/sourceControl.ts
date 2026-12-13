@@ -38,6 +38,14 @@ export function createSourceControlEnvironmentAtoms<R, E>(
       label: "environment-data:source-control:star",
       tag: WS_METHODS.sourceControlStar,
     }),
+    gitHubChatRepositories: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:source-control:github-chat-repositories",
+      tag: WS_METHODS.gitHubChatRepositories,
+    }),
+    openGitHubChat: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:source-control:open-github-chat",
+      tag: WS_METHODS.openGitHubChat,
+    }),
     repository: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:source-control:repository",
       tag: WS_METHODS.sourceControlLookupRepository,
