@@ -1,47 +1,125 @@
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
-</p>
+# GitHub branches for T3 Code (unofficial fork)
 
-<h1 align="center">T3 Code</h1>
+[T3 Code](https://github.com/pingdotgg/t3code) is an app by T3 Tools, Inc. that runs coding agents such as Claude Code and Codex on your own computer. This fork adds two things to it:
 
-<p align="center">The open-source control plane for coding agents.</p>
+- **Open from GitHub.** Choose one of your repositories in a new chat and the app clones it for you.
+- **A branch for every turn.** When the agent finishes a turn and files changed, the result is pushed to a new branch. Your default branch is not touched.
 
-<p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
-</p>
+This fork is not made, endorsed or supported by T3 Tools, Inc. If you do not need these two features, [get the original](https://t3.codes/download).
 
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
-</p>
+[Get this fork](#get-this-fork) · [Use it](#use-it) · [Limits](#limits) · [Problems](#if-something-goes-wrong) · [About the original](#about-the-original)
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/readme/turns-dark.png">
+  <img src="./.github/readme/turns-light.png" width="838" alt="A chat with two requests. After each answer a line says Pushed to, followed by the address of a new branch on GitHub.">
+</picture>
 
-It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+<sub>The app's own screen with sample data. The second line was clicked to show the full address.</sub>
 
-## What you get
+## Get this fork
 
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
-- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
-- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
-- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+There is no installer, so you build it from source. You need:
 
-## Install
+- [Git](https://git-scm.com/downloads) and [GitHub CLI](https://cli.github.com/) 2.81.0 or newer. Run `gh auth login`, choose HTTPS, and answer yes when it offers to sign in Git as well.
+- One coding agent, installed and signed in. For [Claude Code](https://claude.com/product/claude-code) run `claude auth login`, for [Codex CLI](https://developers.openai.com/codex/cli) run `codex login`. [Other agents](./docs/user/install.md#providers) work too.
 
-### Desktop app
+**1. Install [Vite+](https://viteplus.dev/guide/)**, the build tool. Let it manage Node.js, because this repository needs version 26.14.0. Then open a new terminal.
 
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
+```bash
+# macOS and Linux
+curl -fsSL https://vite.plus | bash
+```
+
+```powershell
+# Windows, in PowerShell
+irm https://vite.plus/ps1 | iex
+```
+
+**2. Download and build.** `--depth 1` skips the old history, which makes the download about 150 MB instead of 1.8 GB.
+
+```bash
+git clone --depth 1 -c core.longpaths=true https://github.com/jestermaxdelta/t3code.git
+cd t3code
+vp i
+vp run build:desktop
+```
+
+**3. Start it.**
+
+```bash
+node apps/server/dist/bin.mjs --base-dir "~/.t3-fork"
+```
+
+**4. Open the address after `pairingUrl:`** in the terminal. It works once and signs your browser in. Use it instead of the page that opens by itself, which asks for a code.
+
+`--base-dir` gives the fork its own data folder. Without it, it uses the original app's folder and database in `~/.t3`.
+
+To update, stop the server and run `git pull`, `vp i` and `vp run build:desktop`. Do not use `t3 update`, which installs the original.
+
+## Use it
+
+**1. Start a new chat and click Open from GitHub**, under the heading.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/readme/new-chat-dark.png">
+  <img src="./.github/readme/new-chat-light.png" width="700" alt="The new chat screen. Open from GitHub is a link between the heading and the message box.">
+</picture>
+
+**2. Choose a repository.** The list has the ones you can push to, most recently pushed first. A lock marks a private one. Search looks through the names already loaded, and **Load more** fetches the next page.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/readme/picker-dark.png">
+  <img src="./.github/readme/picker-light.png" width="480" alt="The Open from GitHub window with a search box and five sample repositories, three of them private.">
+</picture>
+
+The app clones the default branch into a new folder. Anything you already typed in the message box stays there.
+
+**3. Send your request.** When the turn is done, a line starting with **Pushed to** appears in the chat. Click it to see the full address.
+
+**4. Open a pull request on GitHub** from the newest branch when you are happy. Each branch builds on the one before, so the newest has everything:
+
+```text
+main                    not touched
+└ turn-1-8c41d07ea2     request 1
+  └ turn-2-f3917b60cd   requests 1, 2
+```
+
+Branch names start with `t3/` and the chat's id. A turn that changes no files makes no branch.
+
+## Limits
+
+- **Every file that Git does not ignore is pushed**, including new ones. Put secrets in `.gitignore` before you start.
+- **Only the chat you opened from GitHub pushes.** Another thread in the same project does not, and neither do side chats or turns that were stopped or failed.
+- **Nothing is cleaned up.** Branches stay on GitHub and clones stay in `~/.t3-fork/userdata/github-chats` until you delete them.
+- **A push can start GitHub Actions** if your workflows run on every branch.
+- **It works with github.com only**, and always starts from the default branch.
+- **The phone apps and app.t3.codes do not have the button.** Use the page this server opens.
+- **It is based on T3 Code 0.1.16** from 13 December 2026. Later changes to the original are not in it.
+
+## If something goes wrong
+
+| You see                                             | Do this                                                                                                                                                                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An error instead of the repository list             | Run `gh auth status` on the computer that runs the server, and `gh auth login` if you are signed out. Then press **Retry**.                                                                                         |
+| The clone fails, or "GitHub could not publish turn" | Git itself is not signed in. Run `gh auth setup-git`. A token saved in the app's settings covers the list, but not cloning and pushing. Your edits are still in the folder, and the next finished turn tries again. |
+| "A T3 Code server is already running"               | Stop the other server, or start this one with a different `--base-dir`.                                                                                                                                             |
+| No **Open from GitHub** link                        | You are in the original app, or your browser was paired without permission to change source control.                                                                                                                |
+
+## About the original
+
+Everything else here is T3 Code as T3 Tools wrote it. It drives the agents you are already signed in to: Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx and any [ACP](./docs/user/providers-acp.md) agent. Their guides also apply here:
+
+- [Remote access from a phone or another machine](./docs/user/remote-access.md)
+- [Permission modes](./docs/user/permission-modes.md)
+- [Source control](./docs/user/source-control.md)
+- [Connect outside agents over MCP](./docs/user/outside-agents.md)
+- [FAQ](./docs/user/faq.md) and [all docs](./docs/README.md)
+- [Development runbook](./docs/operations/00_development.md) and [architecture](./docs/internals/01_architecture.md)
+
+<details>
+<summary><strong>Install the original T3 Code instead</strong></summary>
+
+These commands install the official app, without the two features above.
 
 | Platform       | Command                                                              |
 | -------------- | -------------------------------------------------------------------- |
@@ -51,73 +129,14 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 | Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
 | Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
 
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+For Scoop, run `scoop bucket add extras` first. For the `t3` command alone, run `curl -fsSL https://t3.codes/install.sh | sh`, or `irm https://t3.codes/install.ps1 | iex` in PowerShell. To try it once without installing, run `npx t3@latest`. The phone apps are on the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) and [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code).
 
-### Command line
+</details>
 
-This installs the `t3` command. Run `t3` to start the server and open the web app.
+Please do not report problems with this fork to T3 Tools. If a bug also happens in the original app, read their [contribution rules](./CONTRIBUTING.md) first.
 
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
-```
+## License and trademarks
 
-On Windows, in PowerShell:
+The source code is under the [MIT License](./LICENSE), copyright T3 Tools Inc.
 
-```powershell
-irm https://t3.codes/install.ps1 | iex
-```
-
-To try it once without an install, run `npx t3@latest`.
-
-### Phone
-
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
-
-### Sign in to an agent
-
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
-
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
-
-## "Wait, what are you selling me?"
-
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
-
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
-
-## Documentation
-
-- [Install and first run](./docs/user/install.md)
-- [Remote access from a phone or another machine](./docs/user/remote-access.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Source control](./docs/user/source-control.md)
-- [Connect outside agents over MCP](./docs/user/outside-agents.md)
-- [FAQ](./docs/user/faq.md)
-
-[All docs](./docs/README.md) has the full list.
-
-## Contributing
-
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
-
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
-
-## License
-
-The source code in this repository is licensed under the [MIT License](./LICENSE).
-
-## Trademarks and forks
-
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
-
-If you fork, redistribute, or build on T3 Code's source code:
-
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
-
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
-
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+The license does not cover the T3 Code name, wordmark, logos or application icons, which belong to T3 Tools, Inc. If you publish your own fork or build, use your own branding and make clear that it is unofficial. The full policy is in [TRADEMARK.md](./TRADEMARK.md).
