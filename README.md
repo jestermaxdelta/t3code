@@ -52,7 +52,7 @@ node apps/server/dist/bin.mjs --base-dir "~/.t3-fork"
 
 **4. Open the address after `pairingUrl:`** in the terminal. It signs your browser in, once. The page that opens by itself only asks for a code.
 
-To update, run `git pull`, `vp i` and `vp run build:desktop`. `t3 update` would install the original.
+To update, stop the server, run `git pull`, `vp i` and `vp run build:desktop`, then start it again. `t3 update` would install the original.
 
 ## Use it
 
@@ -72,7 +72,7 @@ Only that chat pushes. For another one, use **Open from GitHub** again.
 
 ## If something goes wrong
 
-- **The clone fails, or "GitHub could not publish turn":** Git is not signed in. Run `gh auth setup-git`. Your edits are still in the folder, and the next finished turn tries again.
+- **The clone fails, or "GitHub could not publish turn":** often Git is not signed in, so run `gh auth setup-git` first. A changed remote or a rejected push gives the same message. Your edits are still in the folder, and the next finished turn tries again.
 - **"A T3 Code server is already running":** stop it, or use a different `--base-dir`.
 
 The [guide](./docs/user/source-control.md#open-from-github-this-fork-only) covers branch names, cleaning up, limits and other problems.
