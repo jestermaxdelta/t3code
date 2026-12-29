@@ -27,6 +27,24 @@ Install Git and authenticate on the machine running your T3 Code server (for rem
 - **Clone**: Use **Add Project** to pick a host (enable non-GitHub hosts in **Settings → Source control & issues**) or paste a Git URL or web page URL. Cloning runs in the background so you can draft your first prompt immediately; falls back to HTTPS if SSH auth fails, and to SSH if GitHub HTTPS auth fails. Enable **Clone into host folders** (**Settings → Threads**, or **Source control** on mobile) for `ghq`-style `<host>/<owner>/<repo>` paths.
 - **Publish**: For a local repo without a remote, **Publish Repository** creates the remote, adds `origin`, and pushes commits.
 
+## Open from GitHub (this fork only)
+
+**Open from GitHub**, under the heading of a new chat, clones one of your repositories. From then on, every finished turn in that chat that changed files is pushed to a new branch without asking.
+
+- **Repository list**: Shows the github.com repositories you can push to, most recently pushed first. Archived ones are left out. Search only looks through the names already loaded; click **Load more** for the next page.
+- **What is pushed**: The whole folder as it was when the turn ended, except files Git ignores. A file Git already tracks is still pushed after you add it to `.gitignore`.
+- **What is not pushed**: Turns that changed nothing, were stopped or failed, side chats, and other threads in the same project.
+- **Branches**: Named `t3/<chat id>/turn-<number>-<short hash>`. Each one builds on the one before, so the newest contains every earlier turn. Existing branches are never overwritten.
+- **Starting point**: Always the repository's default branch.
+- **Cleaning up**: Delete branches on GitHub yourself. Clones stay in `userdata/github-chats` inside the data folder (`~/.t3`, or the folder given with `--base-dir`) until you delete them.
+- **Where it works**: The web and desktop screens built from this fork. The phone apps and `app.t3.codes` do not have the button.
+
+If it does not work:
+
+- **An error instead of the list**: Run `gh auth status` on the machine running the server, and `gh auth login` if you are signed out. Then click **Retry**.
+- **The clone or a push fails**: A token saved in Settings covers the list, but not Git itself. Run `gh auth setup-git`. Your edits stay in the folder, and the next finished turn tries again.
+- **No Open from GitHub button**: You are in the original app, or the browser was paired without the `source-control:write` scope.
+
 ## Review turn changes
 
 A turn's diff shows only that turn's own edits, commits, and conflict fixes—excluding unrelated files brought in by a pull, merge, or rebase. Use the branch comparison to view everything changed against your base branch.
